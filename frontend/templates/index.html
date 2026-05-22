@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ML Reliability & Risk Evaluation — Financial Forecasting Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#080c10;--bg-1:#0d1117;--bg-2:#111820;--bg-3:#182030;
+    --border:#1e2d42;--border-hi:#2a4060;--text:#c8d8e8;--text-dim:#5a7090;--text-hi:#e8f4ff;
+    --accent:#00d4ff;--green:#00e676;--red:#ff4444;--amber:#ffab40;--purple:#bb86fc;
+    --font-mono:'DM Mono',monospace;--font-disp:'Syne',sans-serif;--radius:4px;
+  }
+  html{font-size:14px}
+  body{font-family:var(--font-mono);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+  body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);pointer-events:none;z-index:9999}
+  .app{display:grid;grid-template-rows:auto 1fr;min-height:100vh}
+  header{display:flex;align-items:center;gap:2rem;padding:.9rem 2rem;background:var(--bg-1);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+  .logo{font-family:var(--font-disp);font-weight:800;font-size:1.1rem;color:var(--text-hi);flex-shrink:0}
+  .logo span{color:var(--accent)}
+  .logo-sub{font-size:.62rem;color:var(--text-dim);font-weight:400;display:block;letter-spacing:.05em}
+  .ticker-bar{flex:1;overflow:hidden;position:relative;height:1.5rem}
+  .ticker-bar::before,.ticker-bar::after{content:'';position:absolute;top:0;bottom:0;width:3rem;z-index:2}
+  .ticker-bar::before{left:0;background:linear-gradient(to right,var(--bg-1),transparent)}
+  .ticker-bar::after{right:0;background:linear-gradient(to left,var(--bg-1),transparent)}
+  .ticker-scroll{display:flex;gap:2.5rem;animation:ticker 35s linear infinite;white-space:nowrap}
+  @keyframes ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  .ticker-item{display:flex;gap:.5rem;align-items:center;font-size:.8rem;color:var(--text-dim)}
+  .ticker-item .sym{color:var(--text-hi);font-weight:500}
+  .header-status{display:flex;align-items:center;gap:.5rem;font-size:.75rem;color:var(--text-dim);flex-shrink:0}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .main{display:grid;grid-template-columns:240px 1fr;min-height:0}
+  .sidebar{background:var(--bg-1);border-right:1px solid var(--border);padding:1.5rem 0;display:flex;flex-direction:column;gap:.15rem;overflow-y:auto}
+  .sidebar-section{padding:.4rem 1.2rem;font-size:.62rem;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--text-dim);margin-top:.75rem}
+  .asset-btn{display:flex;justify-content:space-between;align-items:center;padding:.5rem 1.2rem;cursor:pointer;border:none;background:transparent;color:var(--text);font-family:var(--font-mono);font-size:.82rem;text-align:left;width:100%;transition:background .15s;border-left:3px solid transparent}
+  .asset-btn:hover{background:var(--bg-2)}
+  .asset-btn.active{background:var(--bg-3);border-left-color:var(--accent);color:var(--text-hi)}
+  .content{padding:1.5rem;overflow-y:auto;display:flex;flex-direction:column;gap:1.5rem}
+  .asset-header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+  .asset-name{font-family:var(--font-disp);font-size:1.4rem;font-weight:700;color:var(--text-hi)}
+  .asset-price{font-family:var(--font-disp);font-size:2.2rem;font-weight:800;color:var(--accent);letter-spacing:-.02em}
+  .asset-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+  .btn{padding:.5rem 1rem;border:1px solid var(--border-hi);background:var(--bg-2);color:var(--text);font-family:var(--font-mono);font-size:.78rem;cursor:pointer;border-radius:var(--radius);transition:all .15s;white-space:nowrap}
+  .btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(0,212,255,.05)}
+  .btn.primary{background:var(--accent);color:#000;border-color:var(--accent);font-weight:500}
+  .btn.primary:hover{background:#00b8e0}
+  .btn.research{background:rgba(187,134,252,.15);color:var(--purple);border-color:rgba(187,134,252,.4)}
+  .btn.research:hover{background:rgba(187,134,252,.25)}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem}
+  .card{background:var(--bg-1);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem}
+  .card-title{font-size:.68rem;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.75rem;display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+  .badge{background:rgba(0,212,255,.1);border:1px solid rgba(0,212,255,.3);color:var(--accent);padding:.15rem .5rem;border-radius:2px;font-size:.62rem;letter-spacing:.05em}
+  .badge.purple{background:rgba(187,134,252,.1);border-color:rgba(187,134,252,.3);color:var(--purple)}
+  .badge.amber{background:rgba(255,171,64,.1);border-color:rgba(255,171,64,.3);color:var(--amber)}
+  .metric-value{font-family:var(--font-disp);font-size:1.5rem;font-weight:700;color:var(--text-hi);line-height:1}
+  .metric-label{font-size:.68rem;color:var(--text-dim);margin-top:.3rem}
+  .metric-delta{font-size:.75rem;margin-top:.2rem}
+  .metric-delta.pos{color:var(--green)}.metric-delta.neg{color:var(--red)}
+  .metric-value.green{color:var(--green)}.metric-value.red{color:var(--red)}.metric-value.amber{color:var(--amber)}.metric-value.purple{color:var(--purple)}
+  .chart-wrap{position:relative;height:260px}.chart-wrap.tall{height:320px}
+  .tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:1rem;flex-wrap:wrap}
+  .tab{padding:.55rem 1rem;cursor:pointer;font-size:.78rem;color:var(--text-dim);border:none;background:transparent;font-family:var(--font-mono);border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+  .tab:hover{color:var(--text)}.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tab.research-tab.active{color:var(--purple);border-bottom-color:var(--purple)}
+  .tab-panel{display:none}.tab-panel.active{display:block}
+  .data-table{width:100%;border-collapse:collapse;font-size:.8rem}
+  .data-table th{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--text-dim);font-weight:500;padding:.5rem .75rem;border-bottom:1px solid var(--border);text-align:left}
+  .data-table td{padding:.6rem .75rem;border-bottom:1px solid rgba(30,45,66,.5);color:var(--text)}
+  .data-table tr:last-child td{border-bottom:none}
+  .data-table tr:hover td{background:rgba(255,255,255,.02)}
+  .data-table .best{color:var(--green);font-weight:500}.data-table .worst{color:var(--red)}
+  .model-tag{display:inline-block;padding:.1rem .45rem;border-radius:2px;font-size:.68rem}
+  .model-tag.lr{background:rgba(0,212,255,.1);color:var(--accent);border:1px solid rgba(0,212,255,.25)}
+  .model-tag.rf{background:rgba(0,230,118,.1);color:var(--green);border:1px solid rgba(0,230,118,.25)}
+  .model-tag.gb{background:rgba(187,134,252,.1);color:var(--purple);border:1px solid rgba(187,134,252,.25)}
+  .vol-badge{display:inline-block;padding:.15rem .6rem;border-radius:2px;font-size:.7rem;font-weight:500}
+  .vol-badge.Low{background:rgba(0,230,118,.15);color:var(--green);border:1px solid rgba(0,230,118,.3)}
+  .vol-badge.Medium{background:rgba(255,171,64,.15);color:var(--amber);border:1px solid rgba(255,171,64,.3)}
+  .vol-badge.High{background:rgba(255,68,68,.15);color:var(--red);border:1px solid rgba(255,68,68,.3)}
+  .research-callout{background:rgba(187,134,252,.05);border:1px solid rgba(187,134,252,.2);border-left:3px solid var(--purple);padding:.75rem 1rem;border-radius:var(--radius);font-size:.82rem;color:var(--text);margin-bottom:1rem}
+  .research-callout strong{color:var(--purple)}
+  .toast-container{position:fixed;bottom:1.5rem;right:1.5rem;display:flex;flex-direction:column;gap:.5rem;z-index:9998}
+  .toast{background:var(--bg-2);border:1px solid var(--border-hi);padding:.75rem 1rem;border-radius:var(--radius);font-size:.82rem;min-width:280px;display:flex;align-items:flex-start;gap:.5rem;animation:slideIn .2s ease;box-shadow:0 4px 24px rgba(0,0,0,.4)}
+  .toast.success{border-left:3px solid var(--green)}.toast.error{border-left:3px solid var(--red)}.toast.info{border-left:3px solid var(--accent)}
+  @keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border-hi);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .exp-loading{display:none;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:3rem;color:var(--text-dim)}
+  .exp-loading.show{display:flex}
+  .spinner-lg{width:36px;height:36px;border:3px solid var(--border-hi);border-top-color:var(--purple);border-radius:50%;animation:spin .9s linear infinite}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">ML<span>Reliability</span><span class="logo-sub">Financial Forecasting Evaluation Platform — CTEC3451</span></div>
+    <div class="ticker-bar"><div class="ticker-scroll">
+      <span class="ticker-item"><span class="sym">AAPL</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">TSLA</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">MSFT</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">BTC</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">GOLD</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">EURUSD</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">AAPL</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">TSLA</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">MSFT</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">BTC</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">GOLD</span><span>—</span></span>
+      <span class="ticker-item"><span class="sym">EURUSD</span><span>—</span></span>
+    </div></div>
+    <div class="header-status"><div class="dot" id="statusDot"></div><span id="statusText">connecting…</span></div>
+  </header>
+  <div class="main">
+    <aside class="sidebar">
+      <div class="sidebar-section">Stocks</div>
+      <button class="asset-btn" data-symbol="AAPL"     onclick="selectAsset(this)"><span class="sym">AAPL</span><span>Apple</span></button>
+      <button class="asset-btn" data-symbol="TSLA"     onclick="selectAsset(this)"><span class="sym">TSLA</span><span>Tesla</span></button>
+      <button class="asset-btn" data-symbol="MSFT"     onclick="selectAsset(this)"><span class="sym">MSFT</span><span>Microsoft</span></button>
+      <button class="asset-btn" data-symbol="NVDA"     onclick="selectAsset(this)"><span class="sym">NVDA</span><span>NVIDIA</span></button>
+      <button class="asset-btn" data-symbol="AMZN"     onclick="selectAsset(this)"><span class="sym">AMZN</span><span>Amazon</span></button>
+      <div class="sidebar-section">Forex</div>
+      <button class="asset-btn" data-symbol="EURUSD=X" onclick="selectAsset(this)"><span class="sym">EURUSD</span><span></span></button>
+      <button class="asset-btn" data-symbol="GBPUSD=X" onclick="selectAsset(this)"><span class="sym">GBPUSD</span><span></span></button>
+      <button class="asset-btn" data-symbol="JPY=X"    onclick="selectAsset(this)"><span class="sym">USDJPY</span><span></span></button>
+      <button class="asset-btn" data-symbol="AUDUSD=X" onclick="selectAsset(this)"><span class="sym">AUDUSD</span><span></span></button>
+      <button class="asset-btn" data-symbol="CADUSD=X" onclick="selectAsset(this)"><span class="sym">CADUSD</span><span></span></button>
+      <div class="sidebar-section">Commodities</div>
+      <button class="asset-btn" data-symbol="GC=F"     onclick="selectAsset(this)"><span class="sym">GOLD</span><span></span></button>
+      <button class="asset-btn" data-symbol="SI=F"     onclick="selectAsset(this)"><span class="sym">SILVER</span><span></span></button>
+      <div class="sidebar-section">Crypto</div>
+      <button class="asset-btn" data-symbol="BTC-USD"  onclick="selectAsset(this)"><span class="sym">BTC-USD</span><span></span></button>
+      <button class="asset-btn" data-symbol="ETH-USD"  onclick="selectAsset(this)"><span class="sym">ETH-USD</span><span></span></button>
+      <button class="asset-btn" data-symbol="SOL-USD"  onclick="selectAsset(this)"><span class="sym">SOL-USD</span><span></span></button>
+    </aside>
+    <main class="content">
+      <div class="asset-header">
+        <div>
+          <div class="asset-name" id="assetName">Select an asset →</div>
+          <div class="asset-price" id="assetPrice">—</div>
+        </div>
+        <div class="asset-actions">
+          <button class="btn" onclick="runIngest()"   id="btnIngest">↓ Ingest</button>
+          <button class="btn" onclick="runFeatures()" id="btnFeatures">⚙ Features</button>
+          <button class="btn primary" onclick="runTrain()" id="btnTrain">▶ Train</button>
+          <button class="btn research" onclick="runExperiment()" id="btnExperiment">⚗ Volatility Experiment</button>
+          <button class="btn" onclick="exportData('prices')">⤓ CSV</button>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="card"><div class="card-title">Current Price</div><div class="metric-value" id="kpiPrice">—</div><div class="metric-delta" id="kpiReturn">—</div></div>
+        <div class="card"><div class="card-title">Annualised Volatility</div><div class="metric-value amber" id="kpiVol">—</div><div class="metric-label">Rolling 1-year std</div></div>
+        <div class="card"><div class="card-title">Max Drawdown</div><div class="metric-value red" id="kpiDrawdown">—</div><div class="metric-label">Peak-to-trough</div></div>
+        <div class="card"><div class="card-title">Sharpe Ratio</div><div class="metric-value" id="kpiSharpe">—</div><div class="metric-label">Risk-free = 0</div></div>
+      </div>
+      <div>
+        <div class="tabs">
+          <button class="tab active"       onclick="switchTab('price')">Price History</button>
+          <button class="tab"              onclick="switchTab('prediction')">Predictions</button>
+          <button class="tab"              onclick="switchTab('performance')">Model Performance</button>
+          <button class="tab"              onclick="switchTab('risk')">Risk Analysis</button>
+          <button class="tab research-tab" onclick="switchTab('experiment')">⚗ Volatility Experiment</button>
+        </div>
+        <div class="tab-panel active" id="tab-price">
+          <div class="card"><div class="card-title">Close Price + MA-20 <span class="badge">OHLCV</span></div><div class="chart-wrap tall"><canvas id="priceChart"></canvas></div></div>
+        </div>
+        <div class="tab-panel" id="tab-prediction">
+          <div class="grid-3" style="margin-bottom:1rem">
+            <div class="card"><div class="card-title">Linear Regression <span class="model-tag lr">LR</span></div><div class="metric-value" id="predLR">—</div><div class="metric-label">Next-day forecast</div></div>
+            <div class="card"><div class="card-title">Random Forest <span class="model-tag rf">RF</span></div><div class="metric-value" id="predRF">—</div><div class="metric-label">Next-day forecast</div></div>
+            <div class="card"><div class="card-title">Gradient Boosting <span class="model-tag gb">GB</span></div><div class="metric-value" id="predGB">—</div><div class="metric-label">Next-day forecast</div></div>
+          </div>
+          <div class="card"><div class="card-title">30-Day Predicted vs Actual</div><div class="chart-wrap tall"><canvas id="predChart"></canvas></div></div>
+        </div>
+        <div class="tab-panel" id="tab-performance">
+          <div class="card">
+            <div class="card-title">Cross-Validated Performance <span class="badge">Walk-Forward CV</span></div>
+            <table class="data-table"><thead><tr><th>Model</th><th>MAE</th><th>RMSE</th><th>R²</th><th>Direction Accuracy</th><th>MAPE</th></tr></thead>
+            <tbody id="perfTableBody"><tr><td colspan="6" style="color:var(--text-dim);text-align:center;padding:1.5rem">Train models to see results</td></tr></tbody></table>
+          </div>
+          <div class="card" style="margin-top:1rem"><div class="card-title">MAE / RMSE Comparison</div><div class="chart-wrap"><canvas id="perfChart"></canvas></div></div>
+        </div>
+        <div class="tab-panel" id="tab-risk">
+          <div class="grid-4" style="margin-bottom:1rem">
+            <div class="card"><div class="card-title">VaR (95%)</div><div class="metric-value red" id="riskVar95">—</div><div class="metric-label">1-day 95% confidence</div></div>
+            <div class="card"><div class="card-title">VaR (99%)</div><div class="metric-value red" id="riskVar99">—</div><div class="metric-label">1-day 99% confidence</div></div>
+            <div class="card"><div class="card-title">CVaR (95%)</div><div class="metric-value red" id="riskCVar">—</div><div class="metric-label">Expected shortfall</div></div>
+            <div class="card"><div class="card-title">Sortino Ratio</div><div class="metric-value" id="riskSortino">—</div><div class="metric-label">Downside-adjusted</div></div>
+          </div>
+          <div class="grid-2">
+            <div class="card"><div class="card-title">Drawdown History</div><div class="chart-wrap"><canvas id="drawdownChart"></canvas></div></div>
+            <div class="card"><div class="card-title">Return Distribution</div><div class="chart-wrap"><canvas id="distChart"></canvas></div></div>
+          </div>
+        </div>
+        <div class="tab-panel" id="tab-experiment">
+          <div class="research-callout"><strong>Research Question:</strong> How does market volatility affect ML model reliability across asset classes? Walk-forward windows are classified as Low / Medium / High volatility using rolling return standard deviation tertiles. Models retrain on expanding windows — no data leakage.</div>
+          <div class="exp-loading" id="expLoading"><div class="spinner-lg"></div><div>Running walk-forward experiment across all volatility regimes…</div><div style="font-size:.75rem">This may take 20–40 seconds</div></div>
+          <div id="expResults" style="display:none">
+            <div class="grid-3" style="margin-bottom:1rem">
+              <div class="card"><div class="card-title">Low Volatility <span class="vol-badge Low">Low</span></div><div class="metric-value green" id="volLowBest">—</div><div class="metric-label" id="volLowLabel">Best direction accuracy</div></div>
+              <div class="card"><div class="card-title">Medium Volatility <span class="vol-badge Medium">Medium</span></div><div class="metric-value amber" id="volMedBest">—</div><div class="metric-label" id="volMedLabel">Best direction accuracy</div></div>
+              <div class="card"><div class="card-title">High Volatility <span class="vol-badge High">High</span></div><div class="metric-value red" id="volHighBest">—</div><div class="metric-label" id="volHighLabel">Best direction accuracy</div></div>
+            </div>
+            <div class="card" style="margin-bottom:1rem">
+              <div class="card-title">Reliability by Volatility Regime <span class="badge purple">Walk-Forward Evaluation</span></div>
+              <table class="data-table"><thead><tr><th>Model</th><th>Regime</th><th>MAE</th><th>RMSE</th><th>Direction Accuracy</th><th>Windows</th></tr></thead>
+              <tbody id="expTableBody"></tbody></table>
+            </div>
+            <div class="grid-2">
+              <div class="card"><div class="card-title">Direction Accuracy by Regime <span class="badge purple">Key Finding</span></div><div class="chart-wrap tall"><canvas id="volBarChart"></canvas></div></div>
+              <div class="card"><div class="card-title">Reliability Over Time</div><div class="chart-wrap tall"><canvas id="volTimeChart"></canvas></div></div>
+            </div>
+            <div class="card" style="margin-top:1rem"><div class="card-title">Normalised MAE by Regime <span class="badge amber">Cross-Asset Comparable</span></div><div class="chart-wrap"><canvas id="volMaeChart"></canvas></div></div>
+          </div>
+          <div id="expPlaceholder" style="text-align:center;padding:3rem;color:var(--text-dim)">
+            <div style="font-size:2rem;margin-bottom:1rem">⚗</div>
+            <div>Click <strong style="color:var(--purple)">⚗ Volatility Experiment</strong> above to run the analysis</div>
+            <div style="font-size:.75rem;margin-top:.5rem">Requires: Ingest + Features + Train completed first</div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<div class="toast-container" id="toastContainer"></div>
+<script>
+const API='';let currentSymbol=null,charts={},priceData=null;
+Chart.defaults.color='#5a7090';Chart.defaults.borderColor='#1e2d42';Chart.defaults.font.family="'DM Mono',monospace";Chart.defaults.font.size=11;
+function fmt(n,d=2){return n==null||isNaN(n)?'—':Number(n).toLocaleString('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function pct(n,d=2){return n!=null?(n*100).toFixed(d)+'%':'—'}
+function toast(msg,type='info',dur=4000){const el=document.createElement('div');el.className="toast "+type;el.innerHTML=msg;document.getElementById('toastContainer').appendChild(el);setTimeout(()=>el.remove(),dur)}
+function setLoading(id,on){const el=document.getElementById(id);if(!el)return;if(on){el.disabled=true;el.dataset.orig=el.innerHTML;el.innerHTML='<span class="spinner"></span>'}else{el.disabled=false;el.innerHTML=el.dataset.orig||el.innerHTML}}
+function destroyChart(k){if(charts[k]){charts[k].destroy();delete charts[k]}}
+const TAB_NAMES=['price','prediction','performance','risk','experiment'];
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',TAB_NAMES[i]===name));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById("tab-"+name)?.classList.add('active');
+  if(name==='prediction'&&currentSymbol)loadPredictions();
+  if(name==='performance'&&currentSymbol)loadPerformance();
+  if(name==='risk'&&currentSymbol)loadRisk();
+}
+async function selectAsset(btn){
+  document.querySelectorAll('.asset-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');currentSymbol=btn.dataset.symbol;
+  document.getElementById('assetName').textContent=btn.querySelector('.sym').textContent;
+  await loadPrices();
+}
+async function checkHealth(){try{const r=await fetch(API+"/api/health"),d=await r.json(),ok=d.database==='connected';document.getElementById('statusDot').style.background=ok?'var(--green)':'var(--red)';document.getElementById('statusText').textContent=ok?'DB Connected':'DB Offline'}catch{document.getElementById('statusText').textContent='Server Offline'}}
+async function loadPrices(){
+  if(!currentSymbol)return;
+  try{
+    const r=await fetch(API+"/api/prices/"+encodeURIComponent(currentSymbol)+"?limit=365");
+    if(!r.ok){toast('No price data — run Ingest first','error');return}
+    const d=await r.json();priceData=d;
+    document.getElementById('assetName').textContent=d.name;
+    const last=d.prices.at(-1),prev=d.prices.at(-2);
+    if(last){const p=last.close,ret=prev?(p-prev.close)/prev.close:0,dp=p>100?2:4;
+      document.getElementById('assetPrice').textContent=fmt(p,dp);
+      document.getElementById('kpiPrice').textContent=fmt(p,dp);
+      const el=document.getElementById('kpiReturn');el.textContent=(ret>=0?'+':'')+(ret*100).toFixed(2)+'%';el.className='metric-delta '+(ret>=0?'pos':'neg')}
+    drawPriceChart(d.prices);
+  }catch(e){toast('Failed: '+e.message,'error')}
+}
+function drawPriceChart(prices){
+  destroyChart('price');const ctx=document.getElementById('priceChart').getContext('2d');
+  const closes=prices.map(p=>p.close),ma20=closes.map((_,i)=>i<19?null:closes.slice(i-19,i+1).reduce((a,b)=>a+b)/20);
+  const grad=ctx.createLinearGradient(0,0,0,320);grad.addColorStop(0,'rgba(0,212,255,.25)');grad.addColorStop(1,'rgba(0,212,255,0)');
+  charts.price=new Chart(ctx,{type:'line',data:{labels:prices.map(p=>p.date),datasets:[
+    {label:'Close',data:closes,borderColor:'#00d4ff',borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:grad,tension:.3},
+    {label:'MA-20',data:ma20,borderColor:'#ffab40',borderWidth:1,pointRadius:0,fill:false,borderDash:[4,3],tension:.3}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+    scales:{x:{ticks:{maxTicksLimit:10},grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'}}},
+    plugins:{legend:{display:true,labels:{boxWidth:12}}}}});
+}
+async function runIngest(){
+  if(!currentSymbol){toast('Select an asset first','error');return}
+  setLoading('btnIngest',true);
+  try{const r=await fetch(API+"/api/ingest",{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({symbol:currentSymbol,lookback_days:730})});const d=await r.json();toast('Ingested '+d.rows_written+' rows','success');await loadPrices()}catch(e){toast('Ingest failed: '+e.message,'error')}
+  setLoading('btnIngest',false);
+}
+async function runFeatures(){
+  if(!currentSymbol){toast('Select an asset first','error');return}
+  setLoading('btnFeatures',true);
+  try{const r=await fetch(API+"/api/features/"+encodeURIComponent(currentSymbol),{method:'POST'});const d=await r.json();toast('Computed '+d.rows+' feature rows','success')}catch(e){toast('Features failed: '+e.message,'error')}
+  setLoading('btnFeatures',false);
+}
+async function runTrain(){
+  if(!currentSymbol){toast('Select an asset first','error');return}
+  setLoading('btnTrain',true);toast('Training 3 models with walk-forward CV…','info',10000);
+  try{const r=await fetch(API+"/api/train/"+encodeURIComponent(currentSymbol),{method:'POST'});const d=await r.json();
+    const lines=Object.entries(d.models).map(([m,v])=>m+': MAE='+v.mae).join('<br>');
+    toast('Training complete!<br>'+lines,'success',6000);await loadPerformance()}catch(e){toast('Training failed: '+e.message,'error')}
+  setLoading('btnTrain',false);
+}
+async function runExperiment(){
+  if(!currentSymbol){toast('Select an asset first','error');return}
+  setLoading('btnExperiment',true);switchTab('experiment');
+  document.getElementById('expPlaceholder').style.display='none';
+  document.getElementById('expResults').style.display='none';
+  document.getElementById('expLoading').classList.add('show');
+  try{
+    const r=await fetch(API+"/api/volatility-experiment/"+encodeURIComponent(currentSymbol));
+    if(!r.ok){const e=await r.json();throw new Error(e.detail||'Failed')}
+    const d=await r.json();renderExperiment(d);toast('Volatility experiment complete!','success');
+  }catch(e){toast('Experiment failed: '+e.message,'error');document.getElementById('expPlaceholder').style.display='block'}
+  document.getElementById('expLoading').classList.remove('show');setLoading('btnExperiment',false);
+}
+function renderExperiment(data){
+  const summary=data.summary,timeseries=data.timeseries,models=Object.keys(summary),regimes=['Low','Medium','High'];
+  for(const regime of regimes){
+    let bestAcc=-1,bestModel='—';
+    for(const m of models){const v=summary[m][regime];if(v&&v.dir_acc!=null&&v.dir_acc>bestAcc){bestAcc=v.dir_acc;bestModel=m}}
+    const k=regime==='Medium'?'Med':regime;
+    const el=document.getElementById("vol"+k+"Best"),lbl=document.getElementById("vol"+k+"Label");
+    if(el)el.textContent=bestAcc>=0?(bestAcc*100).toFixed(1)+'%':'—';
+    if(lbl)lbl.textContent="Best: "+bestModel;
+  }
+  const tagMap={'Linear Regression':'lr','Random Forest':'rf','Gradient Boosting':'gb'};
+  let rows='';
+  for(const m of models)for(const r of regimes){
+    const v=summary[m][r],tag=tagMap[m]||'lr';
+    const da=v&&v.dir_acc!=null?(v.dir_acc*100).toFixed(1)+'%':'—';
+    const daC=v&&v.dir_acc>.55?'best':v&&v.dir_acc<.48?'worst':'';
+    rows+='<tr><td><span class="model-tag '+tag+'">'+m+'</span></td><td><span class="vol-badge '+r+'">'+r+'</span></td><td>'+(v&&v.mae!=null?fmt(v.mae,3):'—')+'</td><td>'+(v&&v.rmse!=null?fmt(v.rmse,3):'—')+'</td><td class="'+daC+'">'+da+'</td><td style="color:var(--text-dim)">'+(v?v.n_windows:0)+'</td></tr>';
+  }
+  document.getElementById('expTableBody').innerHTML=rows;
+  const mc=['rgba(0,212,255,.7)','rgba(0,230,118,.7)','rgba(187,134,252,.7)'];
+  destroyChart('volBar');
+  charts.volBar=new Chart(document.getElementById('volBarChart').getContext('2d'),{type:'bar',
+    data:{labels:regimes,datasets:models.map((m,i)=>({label:m,data:regimes.map(r=>summary[m][r]?.dir_acc!=null?+(summary[m][r].dir_acc*100).toFixed(2):null),backgroundColor:mc[i],borderColor:mc[i].replace('.7','1'),borderWidth:1}))},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'},ticks:{callback:v=>v+'%'},min:40,max:70}},plugins:{legend:{display:true,labels:{boxWidth:12}}}}});
+  destroyChart('volTime');
+  const allDates=[...new Set(Object.values(timeseries).flat().map(d=>d.date))].sort();
+  const tsCol={'Linear Regression':'#00d4ff','Random Forest':'#00e676','Gradient Boosting':'#bb86fc'};
+  charts.volTime=new Chart(document.getElementById('volTimeChart').getContext('2d'),{type:'line',
+    data:{labels:allDates,datasets:models.map(m=>{const bd=Object.fromEntries(timeseries[m].map(d=>[d.date,d.dir_acc*100]));return{label:m,data:allDates.map(d=>bd[d]??null),borderColor:tsCol[m]||'#fff',borderWidth:1.5,pointRadius:0,fill:false,tension:.3,spanGaps:true}})},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:{ticks:{maxTicksLimit:8},grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'},ticks:{callback:v=>v+'%'}}},plugins:{legend:{display:true,labels:{boxWidth:12}}}}});
+  destroyChart('volMae');
+  charts.volMae=new Chart(document.getElementById('volMaeChart').getContext('2d'),{type:'bar',
+    data:{labels:regimes,datasets:models.map((m,i)=>({label:m,data:regimes.map(r=>summary[m][r]?.nmae!=null?+(summary[m][r].nmae*100).toFixed(4):null),backgroundColor:mc[i],borderColor:mc[i].replace('.7','1'),borderWidth:1}))},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'},ticks:{callback:v=>v+'%'}}},plugins:{legend:{display:true,labels:{boxWidth:12}}}}});
+  document.getElementById('expResults').style.display='block';
+}
+async function loadPredictions(){
+  if(!currentSymbol)return;
+  try{const r=await fetch(API+"/api/predictions/"+encodeURIComponent(currentSymbol));if(!r.ok)return;const d=await r.json();
+    document.getElementById('predLR').textContent=fmt(d.next_day.linear_regression,4);
+    document.getElementById('predRF').textContent=fmt(d.next_day.random_forest,4);
+    document.getElementById('predGB').textContent=fmt(d.next_day.gradient_boosting,4);
+    drawPredChart(d.last_30_days);}catch(e){}
+}
+function drawPredChart(history){
+  destroyChart('pred');const ctx=document.getElementById('predChart').getContext('2d');
+  const dates=[...new Set(history.map(h=>h.date))].sort(),byModel={};
+  history.forEach(h=>{if(!byModel[h.model])byModel[h.model]={};byModel[h.model][h.date]=h.predicted});
+  const actual=history.filter(h=>h.model==='linear_regression').map(h=>h.actual);
+  const colors={linear_regression:'#00d4ff',random_forest:'#00e676',gradient_boosting:'#bb86fc'};
+  const labels={linear_regression:'LR',random_forest:'RF',gradient_boosting:'GB'};
+  const datasets=Object.entries(byModel).map(([m,v])=>({label:labels[m]||m,data:dates.map(d=>v[d]??null),borderColor:colors[m]||'#fff',borderWidth:1.5,pointRadius:0,fill:false,tension:.3}));
+  datasets.push({label:'Actual',data:actual,borderColor:'#ffffff',borderWidth:1,pointRadius:0,fill:false,borderDash:[4,3],tension:.2});
+  charts.pred=new Chart(ctx,{type:'line',data:{labels:dates,datasets},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:{ticks:{maxTicksLimit:8},grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'}}},plugins:{legend:{display:true,labels:{boxWidth:12}}}}});
+}
+async function loadPerformance(){
+  if(!currentSymbol)return;
+  try{const r=await fetch(API+"/api/performance/"+encodeURIComponent(currentSymbol));if(!r.ok)return;const d=await r.json();if(!d.performance.length)return;
+    const tagC={linear_regression:'lr',random_forest:'rf',gradient_boosting:'gb'};
+    const tagL={linear_regression:'Linear Regression',random_forest:'Random Forest',gradient_boosting:'Gradient Boosting'};
+    const best=d.performance.reduce((a,b)=>a.mae<b.mae?a:b);
+    document.getElementById('perfTableBody').innerHTML=d.performance.map(p=>'<tr><td><span class="model-tag '+tagC[p.model_type]+'">'+tagL[p.model_type]+'</span></td><td class="'+(p===best?'best':'')+'">'+fmt(p.mae,4)+'</td><td>'+fmt(p.rmse,4)+'</td><td>'+fmt(p.r2_score,4)+'</td><td>'+fmt(p.direction_accuracy*100,1)+'%</td><td>'+fmt(p.mape,2)+'%</td></tr>').join('');
+    destroyChart('perf');
+    charts.perf=new Chart(document.getElementById('perfChart').getContext('2d'),{type:'bar',
+      data:{labels:d.performance.map(p=>p.model_type.replace(/_/g,' ')),datasets:[{label:'MAE',data:d.performance.map(p=>p.mae),backgroundColor:'rgba(0,212,255,.6)',borderColor:'#00d4ff',borderWidth:1},{label:'RMSE',data:d.performance.map(p=>p.rmse),backgroundColor:'rgba(187,134,252,.6)',borderColor:'#bb86fc',borderWidth:1}]},
+      options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'}}},plugins:{legend:{display:true,labels:{boxWidth:12}}}}});}catch(e){}
+}
+
+function drawDistChart(prices) {
+  destroyChart('dist');
+  var ctx2 = document.getElementById('distChart').getContext('2d');
+  var rets = [];
+  for (var i = 1; i < prices.length; i++) {
+    rets.push(((prices[i].close - prices[i-1].close) / prices[i-1].close) * 100);
+  }
+  var mn = Math.min.apply(null, rets);
+  var mx = Math.max.apply(null, rets);
+  var bins = 40;
+  var step = (mx - mn) / bins;
+  var counts = [];
+  var labels = [];
+  for (var b = 0; b < bins; b++) {
+    counts.push(0);
+    labels.push(((mn + (b + 0.5) * step)).toFixed(2));
+  }
+  for (var j = 0; j < rets.length; j++) {
+    var idx = Math.min(Math.floor((rets[j] - mn) / step), bins - 1);
+    counts[idx]++;
+  }
+  var bgColors = [];
+  for (var c = 0; c < bins; c++) {
+    bgColors.push((mn + (c + 0.5) * step) < 0 ? 'rgba(255,68,68,.5)' : 'rgba(0,230,118,.5)');
+  }
+  charts.dist = new Chart(ctx2, {
+    type: 'bar',
+    data: { labels: labels, datasets: [{ data: counts, backgroundColor: bgColors, borderWidth: 0 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { ticks: { maxTicksLimit: 8 }, grid: { display: false } },
+        y: { grid: { color: 'rgba(30,45,66,.6)' } }
+      },
+      plugins: { legend: { display: false } }
+    }
+  });
+}
+
+async function loadRisk(){
+  if(!currentSymbol)return;
+  try{const r=await fetch(API+"/api/risk/"+encodeURIComponent(currentSymbol));if(!r.ok)return;const d=await r.json(),m=d.metrics;
+    document.getElementById('kpiVol').textContent=pct(m.annualised_vol);document.getElementById('kpiDrawdown').textContent=pct(m.max_drawdown);
+    document.getElementById('kpiSharpe').textContent=fmt(m.sharpe_ratio);document.getElementById('riskVar95').textContent=pct(m.var_95);
+    document.getElementById('riskVar99').textContent=pct(m.var_99);document.getElementById('riskCVar').textContent=pct(m.cvar_95);
+    document.getElementById('riskSortino').textContent=fmt(m.sortino_ratio);
+    destroyChart('drawdown');const ctx=document.getElementById('drawdownChart').getContext('2d'),n=d.drawdown_series.length;
+    const grad=ctx.createLinearGradient(0,0,0,260);grad.addColorStop(0,'rgba(255,68,68,.3)');grad.addColorStop(1,'rgba(255,68,68,.02)');
+    charts.drawdown=new Chart(ctx,{type:'line',data:{labels:d.drawdown_series.map((_,i)=>"T-"+(n-i)),datasets:[{label:'Drawdown',data:d.drawdown_series.map(v=>+(v*100).toFixed(4)),borderColor:'#ff4444',borderWidth:1.5,pointRadius:0,fill:true,backgroundColor:grad,tension:.2}]},options:{responsive:true,maintainAspectRatio:false,scales:{x:{ticks:{maxTicksLimit:8},grid:{color:'rgba(30,45,66,.6)'}},y:{grid:{color:'rgba(30,45,66,.6)'},ticks:{callback:v=>v+'%'}}},plugins:{legend:{display:false}}}});
+    if(priceData){ drawDistChart(priceData.prices); }
+  }catch(e){}
+}
+function exportData(type){if(!currentSymbol){toast('Select an asset first','error');return}window.open(API+"/api/export/"+encodeURIComponent(currentSymbol)+"?data_type="+type,"_blank")}
+(async()=>{await checkHealth();const btn=document.querySelector('[data-symbol="AAPL"]');if(btn)await selectAsset(btn)})();
+</script>
+</body>
+</html>
